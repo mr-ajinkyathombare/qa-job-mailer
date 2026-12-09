@@ -1,0 +1,9 @@
+{
+  "name": "QA Job Mailer",
+  "short_name": "QA Mailer",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f6fa",
+  "theme_color": "#101827",
+  "icons": []
+}
