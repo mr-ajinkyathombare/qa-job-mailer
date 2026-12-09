@@ -67,14 +67,23 @@ small{color:#64748b}.check{display:flex;gap:8px;align-items:center;font-size:13p
 <label for="subject">Subject</label>
 <input id="subject" value="Application for QA Engineer Position">
 <label for="body">Message</label>
-<textarea id="body">Hello,
+<textarea id="body">Dear Hiring Team,
 
-I am interested in the QA Engineer opportunity. I have 2.7 years of experience in Manual and Automation Testing, including Selenium with Java.
+I hope you are doing well.
 
-Please find my resume attached for your consideration. I would appreciate the opportunity to discuss how my experience fits your requirements.
+I am writing to express my interest in the QA Engineer position at your organization.
 
-Regards,
+I have 2.8 years of experience in Software Testing, covering both Manual and Automation Testing. My technical skills include Selenium WebDriver, Java, TestNG, and functional, regression, smoke, and sanity testing.
+
+I am interested in exploring opportunities where I can contribute my testing experience and continue developing my technical skills.
+
+Please find my updated resume attached for your consideration. I would appreciate the opportunity to discuss my profile further.
+
+Thank you for your time and consideration.
+
+Best regards,
 Ajinkya Thombare</textarea>
+<p class="muted">Line wraps inside a paragraph are automatically joined. Blank lines are kept as paragraph breaks.</p>
 </section>
 
 <section class="card">
@@ -94,21 +103,29 @@ Ajinkya Thombare</textarea>
 
 <p class="muted">Privacy: the app stores the remembered Gmail address and OAuth Client ID in this browser's local storage. Your resume is selected locally and attached only when sending. The app does not store your resume on a server.</p>
 </div>
+
 <script>
 const $ = id => document.getElementById(id);
 let tokenClient = null, accessToken = null, running = false, paused = false, stopRequested = false;
 let sent = 0, failed = 0, skipped = 0, total = 0;
 
-function setStatus(id, msg, type='') { const el=$(id); el.textContent=msg; el.className='status '+type; }
-function log(msg) { const el=$('log'); if(el.textContent==='No emails sent yet.') el.textContent=''; el.textContent += (el.textContent?'\n':'')+msg; el.scrollTop=el.scrollHeight; }
+function setStatus(id, msg, type='') {
+ const el=$(id); el.textContent=msg; el.className='status '+type;
+}
+function log(msg) {
+ const el=$('log');
+ if(el.textContent==='No emails sent yet.') el.textContent='';
+ el.textContent += (el.textContent?'\n':'')+msg;
+ el.scrollTop=el.scrollHeight;
+}
 function updateProgress() {
-  $('progressText').textContent=`${sent} sent · ${failed} failed · ${skipped} skipped · ${total} total`;
-  $('bar').style.width=(total?Math.min(100,((sent+failed+skipped)/total)*100):0)+'%';
+ $('progressText').textContent=`${sent} sent · ${failed} failed · ${skipped} skipped · ${total} total`;
+ $('bar').style.width=(total?Math.min(100,((sent+failed+skipped)/total)*100):0)+'%';
 }
 function saveSettings() {
-  if($('remember').checked) localStorage.setItem('qajm_email',$('gmail').value.trim());
-  else localStorage.removeItem('qajm_email');
-  localStorage.setItem('qajm_client_id',$('clientId').value.trim());
+ if($('remember').checked) localStorage.setItem('qajm_email',$('gmail').value.trim());
+ else localStorage.removeItem('qajm_email');
+ localStorage.setItem('qajm_client_id',$('clientId').value.trim());
 }
 $('gmail').value=localStorage.getItem('qajm_email')||'';
 $('clientId').value=localStorage.getItem('qajm_client_id')||'';
@@ -116,14 +133,17 @@ $('remember').addEventListener('change',saveSettings);
 $('gmail').addEventListener('change',saveSettings);
 $('clientId').addEventListener('change',saveSettings);
 $('resume').addEventListener('change',()=>{
- const f=$('resume').files[0]; $('fileName').textContent=f?`${f.name} (${(f.size/1024/1024).toFixed(2)} MB)`:'No resume selected.';
+ const f=$('resume').files[0];
+ $('fileName').textContent=f?`${f.name} (${(f.size/1024/1024).toFixed(2)} MB)`:'No resume selected.';
 });
+
 function initGoogle() {
  const id=$('clientId').value.trim();
  if(!id) throw new Error('Enter your Google OAuth Web Client ID first.');
  if(!window.google?.accounts?.oauth2) throw new Error('Google Sign-In library is still loading. Wait a moment and try again.');
  tokenClient=google.accounts.oauth2.initTokenClient({
-  client_id:id, scope:'https://www.googleapis.com/auth/gmail.send openid email',
+  client_id:id,
+  scope:'https://www.googleapis.com/auth/gmail.send openid email',
   callback: async (resp)=>{
    if(resp.error){accessToken=null;setStatus('authStatus','Google authorization failed: '+resp.error,'error');return;}
    accessToken=resp.access_token;
@@ -146,7 +166,8 @@ function parseRecipients() {
  const seen=new Set(), valid=[];
  for(const e of raw){
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){skipped++;log('Skipped invalid address: '+e);continue;}
-  const k=e.toLowerCase(); if(seen.has(k)){skipped++;log('Skipped duplicate: '+e);continue;}
+  const k=e.toLowerCase();
+  if(seen.has(k)){skipped++;log('Skipped duplicate: '+e);continue;}
   seen.add(k);valid.push(e);
  }
  return valid;
@@ -156,13 +177,36 @@ function b64urlBytes(bytes) {
  for(let i=0;i<bytes.length;i+=chunk) binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));
  return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
-function encodeText(s){return b64urlBytes(new TextEncoder().encode(s));}
+function standardBase64(s) {
+ const bytes=new TextEncoder().encode(s);
+ let binary='';
+ for(let i=0;i<bytes.length;i+=0x8000) binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+ return btoa(binary);
+}
+function normalizeEmailText(text) {
+ return text.replace(/\r\n/g,'\n')
+  .split(/\n\s*\n/)
+  .map(p=>p.split('\n').map(s=>s.trim()).filter(Boolean).join(' '))
+  .filter(Boolean)
+  .join('\n\n').trim();
+}
+function escapeHtml(s) {
+ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
 async function makeRaw(to,subject,body,file) {
  const boundary='qajm_'+crypto.randomUUID().replace(/-/g,'');
+ const altBoundary='alt_'+boundary;
+ const cleanBody=normalizeEmailText(body);
+ const htmlBody='<!doctype html><html><body style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6;color:#222;">'+
+  cleanBody.split(/\n\s*\n/).map(p=>'<p style="margin:0 0 16px 0;">'+escapeHtml(p)+'</p>').join('')+
+  '</body></html>';
+
  const fileBytes=new Uint8Array(await file.arrayBuffer());
- const chunks=[]; for(let i=0;i<fileBytes.length;i+=57) chunks.push(btoa(String.fromCharCode(...fileBytes.subarray(i,i+57))));
+ const chunks=[];
+ for(let i=0;i<fileBytes.length;i+=57) chunks.push(btoa(String.fromCharCode(...fileBytes.subarray(i,i+57))));
  const attachment=chunks.join('\r\n');
  const safeName=file.name.replace(/["\r\n]/g,'_');
+
  const mime=[
   `To: ${to}`,
   `Subject: =?UTF-8?B?${btoa(unescape(encodeURIComponent(subject)))}?=`,
@@ -170,10 +214,19 @@ async function makeRaw(to,subject,body,file) {
   `Content-Type: multipart/mixed; boundary="${boundary}"`,
   '',
   `--${boundary}`,
+  `Content-Type: multipart/alternative; boundary="${altBoundary}"`,
+  '',
+  `--${altBoundary}`,
   'Content-Type: text/plain; charset="UTF-8"',
   'Content-Transfer-Encoding: base64',
   '',
-  encodeText(body),
+  standardBase64(cleanBody),
+  `--${altBoundary}`,
+  'Content-Type: text/html; charset="UTF-8"',
+  'Content-Transfer-Encoding: base64',
+  '',
+  standardBase64(htmlBody),
+  `--${altBoundary}--`,
   `--${boundary}`,
   `Content-Type: application/pdf; name="${safeName}"`,
   'Content-Transfer-Encoding: base64',
@@ -185,20 +238,26 @@ async function makeRaw(to,subject,body,file) {
  ].join('\r\n');
  return b64urlBytes(new TextEncoder().encode(mime));
 }
-const wait = ms => new Promise(r=>setTimeout(r,ms));
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
 $('send').onclick=async()=>{
  if(running)return;
  if(!accessToken){setStatus('sendStatus','Connect your Gmail account first.','error');return;}
  const file=$('resume').files[0];
  if(!file||file.type!=='application/pdf'){setStatus('sendStatus','Please select a PDF resume.','error');return;}
  if(file.size>20*1024*1024){setStatus('sendStatus','Resume is too large. Please choose a PDF under 20 MB.','error');return;}
+
+ sent=failed=skipped=0;
  const recipients=parseRecipients();
- total=recipients.length; sent=failed=0; updateProgress();
+ total=recipients.length;
+ updateProgress();
  if(!total){setStatus('sendStatus','No valid recipient addresses found.','error');return;}
  if(!confirm(`Send ${total} separate email(s) from ${$('gmail').value||'your connected Gmail'} with ${file.name} attached?`))return;
+
  running=true;paused=false;stopRequested=false;
  $('send').disabled=true;$('pause').disabled=false;$('stop').disabled=false;
  setStatus('sendStatus','Sending started. Keep this page open.','');
+
  try{
   const subject=$('subject').value.trim(), body=$('body').value;
   if(!subject||!body) throw new Error('Subject and message cannot be empty.');
@@ -209,23 +268,37 @@ $('send').onclick=async()=>{
    try{
     const raw=await makeRaw(to,subject,body,file);
     const resp=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{
-     method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},
+     method:'POST',
+     headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},
      body:JSON.stringify({raw})
     });
-    if(!resp.ok){let detail='';try{detail=await resp.text();}catch{}throw new Error(`Gmail API ${resp.status}: ${detail.slice(0,350)}`);}
+    if(!resp.ok){
+     let detail='';
+     try{detail=await resp.text();}catch{}
+     throw new Error(`Gmail API ${resp.status}: ${detail.slice(0,350)}`);
+    }
     sent++;log(`SENT ${to}`);
-   }catch(e){failed++;log(`FAILED ${to}: ${e.message}`);setStatus('sendStatus','Stopped after an error to avoid repeated failures. '+e.message,'error');break;}
+   }catch(e){
+    failed++;log(`FAILED ${to}: ${e.message}`);
+    setStatus('sendStatus','Stopped after an error to avoid repeated failures. '+e.message,'error');
+    break;
+   }
    updateProgress();
    if(i<recipients.length-1&&!stopRequested) await wait(5000);
   }
   if(stopRequested)setStatus('sendStatus','Stopped by you.','');
   else if(failed===0)setStatus('sendStatus',`Finished. ${sent} email(s) sent; ${skipped} skipped.`,'ok');
  }catch(e){setStatus('sendStatus',e.message,'error');}
- finally{running=false;paused=false;$('send').disabled=false;$('pause').disabled=true;$('resumeSend').disabled=true;$('stop').disabled=true;updateProgress();}
+ finally{
+  running=false;paused=false;
+  $('send').disabled=false;$('pause').disabled=true;$('resumeSend').disabled=true;$('stop').disabled=true;
+  updateProgress();
+ }
 };
 $('pause').onclick=()=>{paused=true;$('pause').disabled=true;$('resumeSend').disabled=false;setStatus('sendStatus','Paused.');};
 $('resumeSend').onclick=()=>{paused=false;$('pause').disabled=false;$('resumeSend').disabled=true;setStatus('sendStatus','Resumed.');};
 $('stop').onclick=()=>{stopRequested=true;paused=false;};
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
-</body></html>
+</body>
+</html>
